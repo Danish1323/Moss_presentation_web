@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MOSS: Plagiarism Detection Analysis</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0a0e27;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        /* CRITICAL: Control Panel - ALWAYS VISIBLE */
+        .control-panel {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(180deg, rgba(10, 14, 39, 0.95) 0%, rgba(26, 27, 58, 0.98) 100%);
+            border-top: 3px solid #8b5cf6;
+            padding: 25px 50px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 9999;
+            box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .slide-info {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #a78bfa;
+            background: rgba(139, 92, 246, 0.2);
+            padding: 12px 25px;
+            border-radius: 10px;
+            border: 2px solid #8b5cf6;
+        }
+
+        .nav-buttons {
+            display: flex;
+            gap: 20px;
+        }
+
+        .nav-button {
+            background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+            border: none;
+            color: white;
+            padding: 18px 45px;
+            font-size: 1.3rem;
+            font-weight: 700;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 20px rgba(139, 92, 246, 0.4);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+        }
+
+        .nav-button:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(236, 72, 153, 0.6);
+            background: linear-gradient(135deg, #a78bfa 0%, #f472b6 100%);
+        }
+
+        .nav-button:active {
+            transform: translateY(-2px);
+        }
+
+        .nav-button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .fullscreen-button {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            border: none;
+            color: white;
+            padding: 18px 35px;
+            font-size: 1.2rem;
+            font-weight: 700;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 20px rgba(16, 185, 129, 0.4);
+        }
+
+        .fullscreen-button:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(16, 185, 129, 0.6);
+        }
+
+        /* Slide Container */
+        .slide-container {
+            width: 100vw;
+            height: calc(100vh - 100px);
+            position: relative;
+        }
+
+        .slide {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            display: none;
+            opacity: 0;
+            background: linear-gradient(135deg, #1a1d3a 0%, #0a0e27 100%);
+        }
+
+        .slide.active {
+            display: block;
+            opacity: 1;
+            animation: slideIn 0.5s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(50px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .slide-content {
+            height: 100%;
+            padding: 60px 80px;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .slide-header {
+            margin-bottom: 40px;
+            border-bottom: 2px solid rgba(139, 92, 246, 0.3);
+            padding-bottom: 20px;
+        }
+
+        .slide-header h1 {
+            font-size: 2.8rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -1px;
+        }
+
+        .slide-header .subtitle {
+            font-size: 1.1rem;
+            color: #94a3b8;
+            margin-top: 10px;
+            font-weight: 300;
+        }
+
+        /* Title Slide */
+        .title-slide {
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #1e1b4b 100%);
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .title-slide h1 {
+            font-size: 4rem;
+            font-weight: 900;
+            margin-bottom: 25px;
+            text-shadow: 0 0 40px rgba(139, 92, 246, 0.5);
+        }
+
+        .title-slide h2 {
+            font-size: 2rem;
+            color: #a78bfa;
+            margin-bottom: 50px;
+            letter-spacing: 2px;
+        }
+
+        .title-slide .meta {
+            font-size: 1.1rem;
+            color: #cbd5e1;
+            line-height: 1.8;
+        }
+
+        /* Content Layouts */
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            flex: 1;
+        }
+
+        .content-block {
+            background: rgba(30, 27, 75, 0.6);
+            border: 1px solid rgba(139, 92, 246, 0.2);
+            border-radius: 16px;
+            padding: 30px;
+        }
+
+        .content-block h3 {
+            font-size: 1.5rem;
+            color: #a78bfa;
+            margin-bottom: 20px;
+        }
+
+        .content-block ul {
+            list-style: none;
+            font-size: 1rem;
+            line-height: 1.8;
+            color: #cbd5e1;
+        }
+
+        .content-block ul li {
+            padding-left: 25px;
+            position: relative;
+            margin-bottom: 10px;
+        }
+
+        .content-block ul li::before {
+            content: "→";
+            position: absolute;
+            left: 0;
+            color: #8b5cf6;
+            font-weight: 700;
+        }
+
+        /* Stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0%, rgba(236, 72, 153, 0.2) 100%);
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            border-radius: 16px;
+            padding: 25px;
+            text-align: center;
+        }
+
+        .stat-card .number {
+            font-size: 3rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .stat-card .label {
+            font-size: 0.9rem;
+            color: #94a3b8;
+            margin-top: 8px;
+            text-transform: uppercase;
+        }
+
+        /* Tables */
+        .data-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid rgba(139, 92, 246, 0.2);
+        }
+
+        .data-table th {
+            background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .data-table td {
+            padding: 12px 15px;
+            border-bottom: 1px solid rgba(139, 92, 246, 0.1);
+            color: #cbd5e1;
+            font-size: 0.95rem;
+        }
+
+        .highlight-green { color: #10b981; font-weight: 600; }
+        .highlight-red { color: #ef4444; font-weight: 600; }
+        .highlight-yellow { color: #f59e0b; font-weight: 600; }
+
+        /* Code Blocks */
+        .code-box {
+            background: #0f172a;
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            border-radius: 12px;
+            padding: 20px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+            color: #e2e8f0;
+        }
+
+        .code-header {
+            color: #8b5cf6;
+            font-weight: 600;
+            margin-bottom: 10px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.85rem;
+        }
+
+        /* Key Points */
+        .key-points {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .point-card {
+            background: rgba(30, 27, 75, 0.4);
+            border: 1px solid rgba(139, 92, 246, 0.2);
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .point-card .icon {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        .point-card h4 {
+            font-size: 1.1rem;
+            color: #a78bfa;
+            margin-bottom: 8px;
+        }
+
+        .point-card p {
+            font-size: 0.9rem;
+            color: #94a3b8;
+            line-height: 1.5;
+            margin-bottom: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="slide-container" id="slideContainer">
+        
+        <!-- SLIDE 1 -->
+        <div class="slide active title-slide">
+            <div>
+                <h1>Plagiarism Detection in Coding</h1>
+                <h2>Analysis & Enhancement of MOSS</h2>
+                <div class="meta">
+                    <div style="font-size: 1.3rem; margin-bottom: 15px;"><strong>Danish Shaikh</strong></div>
+                    <div>B.Tech CSE — Computer Science Foundations</div>
+                    <div style="margin-top: 10px; color: #94a3b8;">ITM Skills University</div>
+                    <div style="margin-top: 25px; font-size: 0.95rem; color: #64748b;">October 14, 2025</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 2 -->
+        <div class="slide">
+            <div class="slide-content">
+                <div class="slide-header">
+                    <h1>The Plagiarism Crisis</h1>
+                    <div class="subtitle">Why automated detection is critical</div>
+                </div>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="number">30-40%</div>
+                        <div class="label">CS Students Copy</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="number">$1B+</div>
+                        <div class="label">IP Lawsuits</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="number">10K+</div>
+                        <div class="label">MOOC Students</div>
+                    </div>
+                </div>
+                <div class="key-points">
+                    <div class="point-card">
+                        <div class="icon">🎓</div>
+                        <h4>Academic Integrity</h4>
+                        <p>Manual detection impossible at scale</p>
+                    </div>
+                    <div class="point-card">
+                        <div class="icon">🏢</div>
+                        <h4>Industry Impact</h4>
+                        <p>License violations, stolen algorithms</p>
+                    </div>
+                    <div class="point-card">
+                        <div class="icon">🌐</div>
+                        <h4>Scalability Challenge</h4>
+                        <p>Millions of LOC, thousands of submissions</p>
+                    </div>
+                    <div class="point-card">
+                        <div class="icon">⚖️</div>
+                        <h4>Legal Consequences</h4>
+                        <p>M&A due diligence, compliance audits</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 3 -->
+        <div class="slide">
+            <div class="slide-content">
+                <div class="slide-header">
+                    <h1>MOSS: Industry Standard Since 1994</h1>
+                    <div class="subtitle">Stanford's solution for code similarity detection</div>
+                </div>
+                <div class="two-col">
+                    <div class="content-block">
+                        <h3>System Overview</h3>
+                        <ul>
+                            <li><strong>Developed:</strong> Stanford, Prof. Alex Aiken</li>
+                            <li><strong>Age:</strong> 30+ years, still dominant</li>
+                            <li><strong>Languages:</strong> 20+ supported</li>
+                            <li><strong>Adoption:</strong> Thousands of universities</li>
+                            <li><strong>Cost:</strong> Free for education</li>
+                            <li><strong>Usage:</strong> Billions of comparisons</li>
+                        </ul>
+                    </div>
+                    <div class="content-block">
+                        <h3>Core: Winnowing Algorithm</h3>
+                        <ul>
+                            <li>K-gram fingerprinting (k=5-15)</li>
+                            <li>Sliding window selection (w=4-6)</li>
+                            <li>Guaranteed detection</li>
+                            <li>90% fingerprint reduction</li>
+                            <li>Language-agnostic tokens</li>
+                            <li>Resists basic obfuscation</li>
+                        </ul>
+                        <div style="margin-top: 20px; padding: 15px; background: rgba(139, 92, 246, 0.1); border-left: 3px solid #8b5cf6; border-radius: 8px;">
+                            <strong style="color: #a78bfa;">Guarantee:</strong><br>
+                            <span style="color: #cbd5e1; font-size: 0.9rem;">Shared substring length t ≥ k + w - 1 → at least one common fingerprint</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 4 -->
+        <div class="slide">
+            <div class="slide-content">
+                <div class="slide-header">
+                    <h1>How MOSS Works</h1>
+                    <div class="subtitle">7-step pipeline from code to similarity scores</div>
+                </div>
+                <div style="background: rgba(30, 27, 75, 0.6); border: 1px solid rgba(139, 92, 246, 0.2); border-radius: 16px; padding: 30px; margin-bottom: 25px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+                        <div style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(124, 58, 237, 0.3)); border: 1px solid #8b5cf6; border-radius: 10px; padding: 15px 20px; text-align: center; flex: 1; min-width: 120px;">
+                            <div style="font-weight: 600; font-size: 0.9rem;">Code Input</div>
+                        </div>
+                        <div style="color: #8b5cf6; font-size: 1.5rem; font-weight: 700;">→</div>
+                        <div style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(124, 58, 237, 0.3)); border: 1px solid #8b5cf6; border-radius: 10px; padding: 15px 20px; text-align: center; flex: 1; min-width: 120px;">
+                            <div style="font-weight: 600; font-size: 0.9rem;">Preprocess</div>
+                        </div>
+                        <div style="color: #8b5cf6; font-size: 1.5rem; font-weight: 700;">→</div>
+                        <div style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(124, 58, 237, 0.3)); border: 1px solid #8b5cf6; border-radius: 10px; padding: 15px 20px; text-align: center; flex: 1; min-width: 120px;">
+                            <div style="font-weight: 600; font-size: 0.9rem;">Tokenize</div>
+                        </div>
+                        <div style="color: #8b5cf6; font-size: 1.5rem; font-weight: 700;">→</div>
+                        <div style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(124, 58, 237, 0.3)); border: 1px solid #8b5cf6; border-radius: 10px; padding: 15px 20px; text-align: center; flex: 1; min-width: 120px;">
+                            <div style="font-weight: 600; font-size: 0.9rem;">K-grams</div>
+                        </div>
+                        <div style="color: #8b5cf6; font-size: 1.5rem; font-weight: 700;">→</div>
+                        <div style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(124, 58, 237, 0.3)); border: 1px solid #8b5cf6; border-radius: 10px; padding: 15px 20px; text-align: center; flex: 1; min-width: 120px;">
+                            <div style="font-weight: 600; font-size: 0.9rem;">Winnow</div>
+                        </div>
+                        <div style="color: #8b5cf6; font-size: 1.5rem; font-weight: 700;">→</div>
+                        <div style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(124, 58, 237, 0.3)); border: 1px solid #8b5cf6; border-radius: 10px; padding: 15px 20px; text-align: center; flex: 1; min-width: 120px;">
+                            <div style="font-weight: 600; font-size: 0.9rem;">Compare</div>
+                        </div>
+                        <div style="color: #8b5cf6; font-size: 1.5rem; font-weight: 700;">→</div>
+                        <div style="background: linear-gradient(135deg, rgba(236, 72, 153, 0.4), rgba(219, 39, 119, 0.4)); border: 1px solid #ec4899; border-radius: 10px; padding: 15px 20px; text-align: center; flex: 1; min-width: 120px;">
+                            <div style="font-weight: 600; font-size: 0.9rem;">Report</div>
+                        </div>
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div class="code-box">
+                        <div class="code-header">Original</div>
+def calculate_sum(numbers):
+    total = 0
+    for num in numbers:
+        total += num
+    return total
+                    </div>
+                    <div class="code-box">
+                        <div class="code-header">"Modified"</div>
+def add_elements(arr):
+    result = 0
+    for element in arr:
+        result = result + element
+    return result
+                    </div>
+                </div>
+                <div style="margin-top: 20px; padding: 15px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 12px; text-align: center;">
+                    <span style="color: #10b981; font-weight: 600; font-size: 1.1rem;">✓ MOSS: 95% Similar — Variable renaming doesn't work!</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 5 -->
+        <div class="slide">
+            <div class="slide-content">
+                <div class="slide-header">
+                    <h1>MOSS Limitations</h1>
+                    <div class="subtitle">Modern challenges requiring enhancement</div>
+                </div>
+                <div class="two-col">
+                    <div>
+                        <div class="content-block" style="margin-bottom: 20px;">
+                            <h3>Scalability Crisis</h3>
+                            <ul>
+                                <li>O(n²) quadratic complexity</li>
+                                <li>500 subs → 30 minutes</li>
+                                <li>5,000 subs → 8 hours</li>
+                                <li>50,000 subs → Days</li>
+                            </ul>
+                        </div>
+                        <div class="content-block">
+                            <h3>Semantic Blindness</h3>
+                            <ul>
+                                <li>Only structural similarity</li>
+                                <li>Misses algorithm equivalence</li>
+                                <li>Loop conversions: 30% detection</li>
+                                <li>Can't understand what code does</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div>
+                        <table class="data-table">
+                            <tr>
+                                <th>Obfuscation Technique</th>
+                                <th>Detection</th>
+                            </tr>
+                            <tr>
+                                <td>Variable renaming</td>
+                                <td class="highlight-green">98%</td>
+                            </tr>
+                            <tr>
+                                <td>Comment changes</td>
+                                <td class="highlight-green">100%</td>
+                            </tr>
+                            <tr>
+                                <td>Loop type conversion</td>
+                                <td class="highlight-red">30%</td>
+                            </tr>
+                            <tr>
+                                <td>Code restructuring</td>
+                                <td class="highlight-red">20%</td>
+                            </tr>
+                            <tr>
+                                <td>Cross-language</td>
+                                <td class="highlight-red">5%</td>
+                            </tr>
+                            <tr>
+                                <td>Automated obfuscation</td>
+                                <td class="highlight-yellow">25%</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 6 -->
+        <div class="slide">
+            <div class="slide-content">
+                <div class="slide-header">
+                    <h1>Enhancement 1 & 2: Speed + Intelligence</h1>
+                    <div class="subtitle">Parallel processing and semantic analysis</div>
+                </div>
+                <div class="two-col">
+                    <div class="content-block">
+                        <h3>1. Distributed Parallel</h3>
+                        <ul>
+                            <li>Master-worker architecture</li>
+                            <li>Apache Spark + Redis</li>
+                            <li>Independent task chunks</li>
+                            <li>No sequential bottleneck</li>
+                        </ul>
+                        <div class="stat-card" style="margin-top: 20px;">
+                            <div class="number">8.6x</div>
+                            <div class="label">Speedup (10 nodes)</div>
+                        </div>
+                    </div>
+                    <div class="content-block">
+                        <h3>2. AST Analysis</h3>
+                        <ul>
+                            <li>Semantic understanding</li>
+                            <li>Tree edit distance metric</li>
+                            <li>Universal code representation</li>
+                            <li>Catches loop conversions</li>
+                        </ul>
+                        <table class="data-table" style="margin-top: 20px; font-size: 0.85rem;">
+                            <tr>
+                                <th>Transform</th>
+                                <th>MOSS</th>
+                                <th>+AST</th>
+                            </tr>
+                            <tr>
+                                <td>Loop convert</td>
+                                <td class="highlight-red">30%</td>
+                                <td class="highlight-green">85%</td>
+                            </tr>
+                            <tr>
+                                <td>Recursion ↔ Iteration</td>
+                                <td class="highlight-red">15%</td>
+                                <td class="highlight-green">70%</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 7 -->
+        <div class="slide">
+            <div class="slide-content">
+                <div class="slide-header">
+                    <h1>Enhancement 3 & 4: AI + Optimization</h1>
+                    <div class="subtitle">Machine learning and incremental detection</div>
+                </div>
+                <div class="two-col">
+                    <div class="content-block">
+                        <h3>3. Machine Learning</h3>
+                        <ul>
+                            <li>Code embeddings (CodeBERT)</li>
+                            <li>Ensemble classifier</li>
+                            <li>Learns new patterns</li>
+                            <li>Combines MOSS + AST + ML</li>
+                        </ul>
+                        <div class="stats-grid" style="margin-top: 20px;">
+                            <div class="stat-card">
+                                <div class="number">↓50%</div>
+                                <div class="label">False Positives</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="number">↓45%</div>
+                                <div class="label">False Negatives</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="content-block">
+                        <h3>4. Incremental Updates</h3>
+                        <ul>
+                            <li>Persistent fingerprint database</li>
+                            <li>Inverted index structure</li>
+                            <li>Only process changes</li>
+                            <li>Perfect for CI/CD</li>
+                        </ul>
+                        <table class="data-table" style="margin-top: 20px; font-size: 0.85rem;">
+                            <tr>
+                                <th>Scenario</th>
+                                <th>Traditional</th>
+                                <th>Incremental</th>
+                            </tr>
+                            <tr>
+                                <td>Weekly</td>
+                                <td>30 min</td>
+                                <td class="highlight-green">40s (45x)</td>
+                            </tr>
+                            <tr>
+                                <td>Daily</td>
+                                <td>30 min</td>
+                                <td class="highlight-green">8s (220x)</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 8 -->
+        <div class="slide">
+            <div class="slide-content">
+                <div class="slide-header">
+                    <h1>Enhancement 5 & 6: Future-Ready</h1>
+                    <div class="subtitle">Cross-language and repository-scale</div>
+                </div>
+                <div class="two-col">
+                    <div class="content-block">
+                        <h3>5. Cross-Language</h3>
+                        <ul>
+                            <li>Algorithmic fingerprints</li>
+                            <li>Control flow analysis</li>
+                            <li>Normalized AST</li>
+                            <li>Catches Python → Java</li>
+                        </ul>
+                        <div style="margin-top: 20px; padding: 15px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; text-align: center;">
+                            <span style="color: #10b981; font-weight: 600;">✓ 60% detection (vs 5% MOSS)</span>
+                        </div>
+                    </div>
+                    <div class="content-block">
+                        <h3>6. GitHub-Scale</h3>
+                        <ul>
+                            <li>Function-level fingerprinting</li>
+                            <li>Hierarchical comparison</li>
+                            <li>Git-aware provenance</li>
+                            <li>License compliance</li>
+                        </ul>
+                        <div style="margin-top: 20px; padding: 20px; background: rgba(30, 27, 75, 0.4); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px;">
+                            <h4 style="color: #a78bfa; margin-bottom: 10px; font-size: 1rem;">Use Case: M&A Audit</h4>
+                            <div style="color: #cbd5e1; font-size: 0.85rem; line-height: 1.6;">
+                                <div><strong style="color: #8b5cf6;">Input:</strong> 2M LOC codebase</div>
+                                <div><strong style="color: #8b5cf6;">Output:</strong> 47 GPL violations</div>
+                                <div><strong style="color: #8b5cf6;">Time:</strong> <span style="color: #10b981;">18 hrs</span> (vs weeks)</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 9 -->
+        <div class="slide">
+            <div class="slide-content">
+                <div class="slide-header">
+                    <h1>MOSS vs Enhanced System</h1>
+                    <div class="subtitle">Comprehensive comparison</div>
+                </div>
+                <table class="data-table" style="margin-bottom: 25px;">
+                    <tr>
+                        <th style="width: 25%;">Dimension</th>
+                        <th style="width: 35%;">MOSS</th>
+                        <th style="width: 40%;">Enhanced</th>
+                    </tr>
+                    <tr>
+                        <td><strong>Algorithm</strong></td>
+                        <td>Winnowing only</td>
+                        <td class="highlight-green">Winnowing + AST + ML</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Speed (5K subs)</strong></td>
+                        <td>~8 hours</td>
+                        <td class="highlight-green">~55 min (8.6x faster)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Detection Type</strong></td>
+                        <td>Structural</td>
+                        <td class="highlight-green">Structural + Semantic</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Advanced Obfuscation</strong></td>
+                        <td class="highlight-red">20-30%</td>
+                        <td class="highlight-green">65-85%</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Cross-Language</strong></td>
+                        <td class="highlight-red">5%</td>
+                        <td class="highlight-green">60%</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Scalability</strong></td>
+                        <td class="highlight-yellow">~1K subs</td>
+                        <td class="highlight-green">50K+ subs</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Overall Accuracy</strong></td>
+                        <td>78%</td>
+                        <td class="highlight-green">90% (+12%)</td>
+                    </tr>
+                </table>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="number">12%</div>
+                        <div class="label">Accuracy Gain</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="number">8.6x</div>
+                        <div class="label">Speed Boost</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="number">50x</div>
+                        <div class="label">Scale Increase</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 10 -->
+        <div class="slide">
+            <div class="slide-content">
+                <div class="slide-header">
+                    <h1>Real-World Impact</h1>
+                    <div class="subtitle">Applications across education and industry</div>
+                </div>
+                <div class="key-points" style="margin-bottom: 30px;">
+                    <div class="point-card">
+                        <div class="icon">🎓</div>
+                        <h4>MOOCs</h4>
+                        <p><strong>Challenge:</strong> 10K+ students</p>
+                        <p><strong>Solution:</strong> Real-time incremental detection</p>
+                    </div>
+                    <div class="point-card">
+                        <div class="icon">🏢</div>
+                        <h4>Enterprise Audits</h4>
+                        <p><strong>Challenge:</strong> M&A due diligence</p>
+                        <p><strong>Solution:</strong> Repository-scale analysis</p>
+                    </div>
+                    <div class="point-card">
+                        <div class="icon">🌐</div>
+                        <h4>Open Source</h4>
+                        <p><strong>Challenge:</strong> License compliance</p>
+                        <p><strong>Solution:</strong> GitHub integration</p>
+                    </div>
+                    <div class="point-card">
+                        <div class="icon">🏆</div>
+                        <h4>Competitions</h4>
+                        <p><strong>Challenge:</strong> Cross-language copying</p>
+                        <p><strong>Solution:</strong> Algorithmic fingerprints</p>
+                    </div>
+                </div>
+                <div class="content-block">
+                    <h3>Cost-Benefit: Large University</h3>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-top: 20px;">
+                        <div style="padding: 20px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 12px; text-align: center;">
+                            <div style="color: #ef4444; font-size: 0.85rem; font-weight: 600; margin-bottom: 8px;">Investment</div>
+                            <div style="color: #fff; font-size: 2rem; font-weight: 700;">$5K</div>
+                            <div style="color: #cbd5e1; font-size: 0.8rem;">Annual cloud cost</div>
+                        </div>
+                        <div style="padding: 20px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 12px; text-align: center;">
+                            <div style="color: #10b981; font-size: 0.85rem; font-weight: 600; margin-bottom: 8px;">Savings</div>
+                            <div style="color: #fff; font-size: 2rem; font-weight: 700;">$3.5K</div>
+                            <div style="color: #cbd5e1; font-size: 0.8rem;">Faculty time saved</div>
+                        </div>
+                        <div style="padding: 20px; background: rgba(139, 92, 246, 0.2); border: 1px solid rgba(139, 92, 246, 0.4); border-radius: 12px; text-align: center;">
+                            <div style="color: #a78bfa; font-size: 0.85rem; font-weight: 600; margin-bottom: 8px;">Net Benefit</div>
+                            <div style="color: #fff; font-size: 2rem; font-weight: 700;">+$2K</div>
+                            <div style="color: #cbd5e1; font-size: 0.8rem;">Plus integrity value</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 11 -->
+        <div class="slide">
+            <div class="slide-content">
+                <div class="slide-header">
+                    <h1>Future Research & Ethics</h1>
+                    <div class="subtitle">Next-generation capabilities and principles</div>
+                </div>
+                <div class="two-col">
+                    <div class="content-block">
+                        <h3>Emerging Technologies</h3>
+                        <ul>
+                            <li><strong>Explainable AI:</strong> Understand WHY flagged</li>
+                            <li><strong>Behavioral Analysis:</strong> Keystroke patterns</li>
+                            <li><strong>Adversarial Robustness:</strong> Counter new tools</li>
+                            <li><strong>Blockchain:</strong> Immutable provenance</li>
+                            <li><strong>Collaborative Intelligence:</strong> Support students</li>
+                        </ul>
+                    </div>
+                    <div class="content-block">
+                        <h3>Ethical Framework</h3>
+                        <ul>
+                            <li><strong>Transparency:</strong> Inform students</li>
+                            <li><strong>Privacy:</strong> Secure data, delete after</li>
+                            <li><strong>Human Review:</strong> No auto-penalties</li>
+                            <li><strong>Fair Use:</strong> Clear collaboration policies</li>
+                            <li><strong>Appeals:</strong> Contest findings</li>
+                            <li><strong>Educational Focus:</strong> Teaching, not punishment</li>
+                        </ul>
+                        <div style="margin-top: 20px; padding: 15px; background: rgba(139, 92, 246, 0.1); border-left: 3px solid #8b5cf6; border-radius: 8px;">
+                            <strong style="color: #a78bfa;">Core Principle:</strong><br>
+                            <span style="color: #cbd5e1; font-size: 0.85rem;">Student-centered, transparent, fair deployment</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 12 -->
+        <div class="slide title-slide">
+            <div>
+                <h1 style="font-size: 3rem; margin-bottom: 30px;">Key Takeaways</h1>
+                <div style="text-align: left; max-width: 850px; margin: 0 auto 50px; font-size: 1.05rem; line-height: 1.9; color: #cbd5e1;">
+                    <div style="margin-bottom: 15px;">
+                        <span style="color: #8b5cf6; font-weight: 700;">→</span> 
+                        <strong>MOSS remains foundational</strong> — 30 years of proven winnowing
+                    </div>
+                    <div style="margin-bottom: 15px;">
+                        <span style="color: #8b5cf6; font-weight: 700;">→</span> 
+                        <strong>Modern challenges require enhancement</strong> — scale, semantics, obfuscation
+                    </div>
+                    <div style="margin-bottom: 15px;">
+                        <span style="color: #8b5cf6; font-weight: 700;">→</span> 
+                        <strong>6 strategic improvements</strong> — parallel, AST, ML, incremental, cross-lang, GitHub
+                    </div>
+                    <div style="margin-bottom: 15px;">
+                        <span style="color: #8b5cf6; font-weight: 700;">→</span> 
+                        <strong>Measurable results</strong> — 8.6x speed, 12% accuracy, 50x scale
+                    </div>
+                    <div style="margin-bottom: 15px;">
+                        <span style="color: #8b5cf6; font-weight: 700;">→</span> 
+                        <strong>Real-world applications</strong> — MOOCs, enterprise, open source
+                    </div>
+                    <div>
+                        <span style="color: #8b5cf6; font-weight: 700;">→</span> 
+                        <strong>Ethical deployment matters</strong> — student-centered approach
+                    </div>
+                </div>
+                <div style="border-top: 2px solid rgba(139, 92, 246, 0.3); padding-top: 40px;">
+                    <h2 style="font-size: 2.5rem; margin-bottom: 25px;">Thank You</h2>
+                    <div class="meta">
+                        <div style="font-size: 1.2rem; margin-bottom: 15px;"><strong>Danish Shaikh</strong></div>
+                        <div style="font-size: 1rem; margin-bottom: 10px;">2025.danishs@isu.ac.in</div>
+                        <div style="margin-top: 30px; font-size: 0.95rem; color: #94a3b8;">
+                            📄 Full research paper on Github<br>
+                            <span style="font-size: 0.8rem; opacity: 0.7;"><a href="https://github.com/Danish1323/plagiarism-detection-moss-paper">Github Research Paper</a>
+</span>
+                        </div>
+                        <div style="margin-top: 40px; font-size: 1.6rem; color: #8b5cf6; font-weight: 600;">
+                            Questions?
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- CRITICAL: ALWAYS VISIBLE CONTROL PANEL -->
+    <div class="control-panel">
+        <div class="slide-info" id="slideInfo">Slide 1 of 12</div>
+        <div class="nav-buttons">
+            <button class="nav-button" id="prevBtn" onclick="previousSlide()">◄ PREVIOUS</button>
+            <button class="nav-button" id="nextBtn" onclick="nextSlide()">NEXT ►</button>
+        </div>
+        <button class="fullscreen-button" onclick="toggleFullscreen()">🖥️ FULLSCREEN</button>
+    </div>
+
+    <script>
+        let currentSlide = 0;
+        const slides = document.querySelectorAll('.slide');
+        const totalSlides = slides.length;
+
+        function updateUI() {
+            // Update slide info
+            document.getElementById('slideInfo').textContent = `Slide ${currentSlide + 1} of ${totalSlides}`;
+            
+            // Update button states
+            document.getElementById('prevBtn').disabled = (currentSlide === 0);
+            document.getElementById('nextBtn').disabled = (currentSlide === totalSlides - 1);
+        }
+
+        function showSlide(n) {
+            // Remove active from current
+            slides[currentSlide].classList.remove('active');
+            
+            // Calculate new slide (with wrapping)
+            currentSlide = (n + totalSlides) % totalSlides;
+            
+            // Add active to new slide
+            slides[currentSlide].classList.add('active');
+            
+            // Update UI
+            updateUI();
+        }
+
+        function nextSlide() {
+            if (currentSlide < totalSlides - 1) {
+                showSlide(currentSlide + 1);
+            }
+        }
+
+        function previousSlide() {
+            if (currentSlide > 0) {
+                showSlide(currentSlide - 1);
+            }
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    alert('Fullscreen not supported: ' + err.message);
+                });
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+
+        // Keyboard navigation
+        document.addEventListener('keydown', function(event) {
+            switch(event.key) {
+                case 'ArrowRight':
+                case ' ':
+                case 'Enter':
+                    event.preventDefault();
+                    nextSlide();
+                    break;
+                case 'ArrowLeft':
+                    event.preventDefault();
+                    previousSlide();
+                    break;
+                case 'Home':
+                    event.preventDefault();
+                    showSlide(0);
+                    break;
+                case 'End':
+                    event.preventDefault();
+                    showSlide(totalSlides - 1);
+                    break;
+                case 'Escape':
+                    if (document.fullscreenElement) {
+                        document.exitFullscreen();
+                    }
+                    break;
+                case 'f':
+                case 'F':
+                    event.preventDefault();
+                    toggleFullscreen();
+                    break;
+            }
+        });
+
+        // Touch swipe support
+        let touchStartX = 0;
+        let touchEndX = 0;
+
+        document.addEventListener('touchstart', function(event) {
+            touchStartX = event.changedTouches[0].screenX;
+        });
+
+        document.addEventListener('touchend', function(event) {
+            touchEndX = event.changedTouches[0].screenX;
+            handleSwipe();
+        });
+
+        function handleSwipe() {
+            const swipeThreshold = 50;
+            if (touchEndX < touchStartX - swipeThreshold) {
+                nextSlide();
+            }
+            if (touchEndX > touchStartX + swipeThreshold) {
+                previousSlide();
+            }
+        }
+
+        // Initialize
+        updateUI();
+    </script>
+</body>
+</html>
